@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:orientation="vertical"
+    android:padding="16dp"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <TextView
+        android:id="@+id/tvStatus"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Status: idle"
+        android:textSize="16sp"
+        android:padding="8dp"/>
+
+    <View
+        android:id="@+id/vIndicator"
+        android:layout_width="match_parent"
+        android:layout_height="12dp"
+        android:layout_marginBottom="12dp"
+        android:background="#FFFF00" />
+
+    <Button
+        android:id="@+id/btnChooseDex"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="Choose DEX/JAR/APK" />
+
+    <Button
+        android:id="@+id/btnChooseJson"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Choose JSON (optional)" />
+
+    <TextView
+        android:id="@+id/tvChosenFiles"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="No files chosen"
+        android:paddingTop="8dp"/>
+
+    <Button
+        android:id="@+id/btnRun"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:text="Run Plugin" />
+
+</LinearLayout>
