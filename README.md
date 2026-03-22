@@ -6,13 +6,13 @@ The application loads a user-selected `.dex` file from device storage and invoke
 
 ## Features
 
-* Load and execute external **DEX plugins**
+* Load and execute external **DEX payloads**
 * Optional **JSON configuration** to specify class and method to invoke
 * Simple UI with buttons for:
 
     * selecting DEX files
     * selecting JSON configuration
-    * executing the plugin
+    * executing the payload
 * Visual status indicator (idle / success / error)
 * Supports methods with signatures:
 
@@ -20,7 +20,7 @@ The application loads a user-selected `.dex` file from device storage and invoke
     * `public void method(Context ctx)`
     * `public void method()`
 
-## Plugin configuration
+## Dex-Payload configuration
 
 DexRunner optionally reads a JSON file describing which class and method should be executed.
 
@@ -28,7 +28,7 @@ Example:
 
 ```json
 {
-  "className": "plugin.HelloFromDex",
+  "className": "payload.Payload",
   "methodName": "run"
 }
 ```
@@ -36,20 +36,20 @@ Example:
 If no JSON file is provided, DexRunner will try to call:
 
 ```
-plugin.HelloFromDex.run(...)
+payload.HelloFromDex.run(...)
 ```
 
-## Example plugin
+## Example payload
 
-Example plugin [source](app/src/plugin):
+Example payload [source](app/src/payload):
 
 ```java
-package plugin;
+package payload;
 
 import android.content.Context;
 import android.widget.Toast;
 
-public class HelloFromDex {
+public class Payload {
     public static void run(Context ctx) {
         Toast.makeText(ctx, "Hello From Dex", Toast.LENGTH_LONG).show();
     }

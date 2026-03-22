@@ -20,11 +20,33 @@
         android:layout_marginBottom="12dp"
         android:background="#FFFF00" />
 
+    <!-- horizontal chips list -->
+    <HorizontalScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:paddingTop="8dp"
+        android:paddingBottom="8dp">
+
+        <LinearLayout
+            android:id="@+id/llDexList"
+            android:orientation="horizontal"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"/>
+    </HorizontalScrollView>
+
+    <Button
+        android:id="@+id/btnClearCache"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="Clear Dex Cache" />
+
     <Button
         android:id="@+id/btnChooseDex"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="Choose DEX/JAR/APK" />
+        android:text="Choose DEX" />
 
     <Button
         android:id="@+id/btnChooseJson"

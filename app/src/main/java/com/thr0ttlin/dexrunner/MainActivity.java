@@ -1,11 +1,13 @@
 package com.thr0ttlin.dexrunner;
 
+import android.annotation.SuppressLint;
 import android.app.Activity;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
 import android.view.View;
 import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -19,19 +21,18 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.lang.reflect.Method;
+import java.util.Objects;
 
 public class MainActivity extends Activity {
 
     private static final int REQ_PICK_DEX = 1001;
     private static final int REQ_PICK_JSON = 1002;
 
-    private Uri chosenDexUri;
     private Uri chosenJsonUri;
-
     private TextView tvStatus;
     private View vIndicator;
     private TextView tvChosenFiles;
-
+    private DexManager dexManager;
     private RunnerConfig config = new RunnerConfig();
 
     @Override
@@ -47,21 +48,79 @@ public class MainActivity extends Activity {
         Button btnChooseJson = findViewById(R.id.btnChooseJson);
         Button btnRun = findViewById(R.id.btnRun);
 
+        LinearLayout llDexList = findViewById(R.id.llDexList);
+        Button btnClearCache = findViewById(R.id.btnClearCache);
+
+        btnClearCache.setOnClickListener(v -> {
+            // prompt confirm
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("Clear DEX cache")
+                    .setMessage("Delete loaded DEX files and clear cache?")
+                    .setPositiveButton("Yes", (d, w) -> {
+                        dexManager.clearAll();
+                        llDexList.removeAllViews();
+                        setInfoState("Cache cleared");
+                    })
+                    .setNegativeButton("No", null)
+                    .show();
+        });
+
+        dexManager = new DexManager(this);
+
         btnChooseDex.setOnClickListener(v -> pickDexFile());
         btnChooseJson.setOnClickListener(v -> pickJsonFile());
-        btnRun.setOnClickListener(v -> runPlugin());
+        btnRun.setOnClickListener(v -> runPayload());
 
         setIdleState();
     }
 
+    @SuppressLint("UseCompatLoadingForDrawables")
+    private void addDexChip(DexManager.DexEntry entry) {
+        LinearLayout ll = findViewById(R.id.llDexList);
+        Button chip = new Button(this);
+        chip.setText(entry.displayName);
+        chip.setAllCaps(false);
+        chip.setMinHeight(0);
+        chip.setPadding(24, 12, 24, 12);
+        // rounded background (simple)
+        chip.setBackground(getResources().getDrawable(android.R.drawable.btn_default, null));
+        chip.setOnClickListener(v -> {
+            // show details dialog
+            String info = "File: " + entry.file.getAbsolutePath() +
+                    "\nClasses: " + entry.classCount;
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle(entry.displayName)
+                    .setMessage(info)
+                    .setPositiveButton("OK", null)
+                    .show();
+        });
+        ll.addView(chip);
+    }
+    private void handleAddedDex(Uri uri) {
+        try {
+            // optional: persist permission so app can reopen uri later
+            final int takeFlags = Intent.FLAG_GRANT_READ_URI_PERMISSION;
+            try {
+                getContentResolver().takePersistableUriPermission(uri, takeFlags);
+            } catch (Exception ignored) {}
+
+            // ask DexManager to copy and register file
+            DexManager.DexEntry entry = dexManager.addDexFromUri(uri, uri.getLastPathSegment());
+            addDexChip(entry);
+        } catch (Exception ex) {
+            ex.printStackTrace();
+            setErrorState("Add DEX error: " + ex.getMessage());
+        }
+    }
+
     private void clearDex() {
         try{
-            for (File f : getCodeCacheDir().listFiles()) {
+            for (File f : Objects.requireNonNull(getCodeCacheDir().listFiles())) {
                 if (f.getName().startsWith("payload")) {
                     f.delete();
                 }
             }
-            for (File f : getFilesDir().listFiles()) {
+            for (File f : Objects.requireNonNull(getFilesDir().listFiles())) {
                 if (f.getName().startsWith("payload")) {
                     f.delete();
                 }
@@ -76,6 +135,7 @@ public class MainActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         i.addCategory(Intent.CATEGORY_OPENABLE);
         i.setType("*/*");
+        i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true); // for multiple file selection
         String[] mimeTypes = {"application/octet-stream", "application/java-archive", "application/zip", "*/*"};
         i.putExtra(Intent.EXTRA_MIME_TYPES, mimeTypes);
         startActivityForResult(i, REQ_PICK_DEX);
@@ -88,6 +148,7 @@ public class MainActivity extends Activity {
         startActivityForResult(i, REQ_PICK_JSON);
     }
 
+    @SuppressLint("SetTextI18n") // disable concat warning
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
@@ -96,9 +157,17 @@ public class MainActivity extends Activity {
         if (uri == null) return;
 
         if (requestCode == REQ_PICK_DEX) {
-            chosenDexUri = uri;
-            tvChosenFiles.setText("Chosen DEX: " + uri.getLastPathSegment());
-            setInfoState("DEX chosen");
+            // handle multiple selection
+            if (data.getClipData() != null) {
+                int count = data.getClipData().getItemCount();
+                for (int n = 0; n < count; n++) {
+                    Uri u = data.getClipData().getItemAt(n).getUri();
+                    handleAddedDex(u);
+                }
+            } else {
+                handleAddedDex(uri);
+            }
+            setInfoState("DEX(s) chosen");
         } else if (requestCode == REQ_PICK_JSON) {
             chosenJsonUri = uri;
             tvChosenFiles.setText((tvChosenFiles.getText() + "\nChosen JSON: " + uri.getLastPathSegment()));
@@ -127,45 +196,29 @@ public class MainActivity extends Activity {
         this.config = c;
     }
 
-    private void runPlugin() {
+    private void runPayload() {
         setInfoState("Running...");
-        if (chosenDexUri == null) {
-            setErrorState("No DEX selected");
+        if (dexManager.getEntries().isEmpty()) {
+            // prompt: nothing loaded
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("No DEX loaded")
+                    .setMessage("No dex files loaded. Load now or clear cache?")
+                    .setPositiveButton("Load", (d,w) -> pickDexFile())
+                    .setNegativeButton("Cancel", null)
+                    .show();
             return;
         }
 
         try {
-            clearDex();
-
-            // copy dex to internal file
-//            File dexFile = new File(getFilesDir(), "payload.dex");
-            File dexFile = new File(getCodeCacheDir(), "payload.dex");
-            copyUriToFile(chosenDexUri, dexFile);
-
-
-//            dexFile.setWritable(false);
-//            dexFile.setReadable(true);
-            dexFile.setReadOnly(); // for android 8+ dex most be read-only
-
-            // if JSON was not chosen, we keep default config
             if (chosenJsonUri != null) {
-                try { parseJsonConfig(chosenJsonUri); } catch (Exception e) { /* ignore */ }
+                try {
+                    parseJsonConfig(chosenJsonUri);
+                } catch (Exception ignored) {}
             }
 
-            // Prepare optimized dir
-            File optDir = getCodeCacheDir();
-            if (!optDir.exists()) optDir.mkdirs();
-
-            DexClassLoader loader = new DexClassLoader(
-                    dexFile.getAbsolutePath(),
-                    optDir.getAbsolutePath(),
-                    null,
-                    getClassLoader()
-            );
-
+            DexClassLoader loader = dexManager.buildUnifiedLoader();
             Class<?> clazz = loader.loadClass(config.className);
 
-            // try static method with Context param
             try {
                 Method m = clazz.getMethod(config.methodName, android.content.Context.class);
                 m.invoke(null, this);
@@ -173,18 +226,16 @@ public class MainActivity extends Activity {
                 return;
             } catch (NoSuchMethodException ignored) {}
 
-            // try instance method with Context param
             try {
-                Object inst = clazz.newInstance();
+                Object inst = clazz.getDeclaredConstructor().newInstance();
                 Method m = clazz.getMethod(config.methodName, android.content.Context.class);
                 m.invoke(inst, this);
                 setSuccessState("Executed instance method(Context)");
                 return;
             } catch (NoSuchMethodException ignored) {}
 
-            // try no-arg instance method
             try {
-                Object inst = clazz.newInstance();
+                Object inst = clazz.getDeclaredConstructor().newInstance();
                 Method m = clazz.getMethod(config.methodName);
                 m.invoke(inst);
                 setSuccessState("Executed instance method()");
@@ -199,16 +250,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void copyUriToFile(Uri uri, File target) throws Exception {
-        InputStream is = getContentResolver().openInputStream(uri);
-        if (is == null) throw new Exception("cannot open input");
-        FileOutputStream fos = new FileOutputStream(target);
-        byte[] buf = new byte[8192];
-        int r;
-        while ((r = is.read(buf)) > 0) fos.write(buf, 0, r);
-        fos.flush(); fos.close(); is.close();
-    }
-
+    @SuppressLint("SetTextI18n")
     private void setIdleState() {
         runOnUiThread(() -> {
             tvStatus.setText("Status: idle");
@@ -216,6 +258,7 @@ public class MainActivity extends Activity {
         });
     }
 
+    @SuppressLint("SetTextI18n")
     private void setInfoState(String text) {
         runOnUiThread(() -> {
             tvStatus.setText("Status: " + text);
@@ -223,19 +266,21 @@ public class MainActivity extends Activity {
         });
     }
 
+    @SuppressLint("SetTextI18n")
     private void setSuccessState(String text) {
         runOnUiThread(() -> {
             tvStatus.setText("Success: " + text);
             vIndicator.setBackgroundColor(0xFF00FF00); // green
-            Toast.makeText(this, "Plugin executed OK", Toast.LENGTH_SHORT).show();
+            Toast.makeText(this, "Payload executed!", Toast.LENGTH_SHORT).show();
         });
     }
 
+    @SuppressLint("SetTextI18n")
     private void setErrorState(String text) {
         runOnUiThread(() -> {
             tvStatus.setText("Error: " + text);
             vIndicator.setBackgroundColor(0xFFFF0000); // red
-            Toast.makeText(this, text, Toast.LENGTH_LONG).show();
+            Toast.makeText(this, text, Toast.LENGTH_SHORT).show();
         });
     }
 }
