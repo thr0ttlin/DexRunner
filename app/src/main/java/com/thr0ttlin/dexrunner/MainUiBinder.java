@@ -67,6 +67,9 @@ public class MainUiBinder {
         activity.findViewById(R.id.btnClearBundle)
                 .setOnClickListener(v -> confirmClear());
 
+        activity.findViewById(R.id.btnViewLog)
+                .setOnClickListener(v -> activity.moveToLog());
+
         setIdleState();
     }
 

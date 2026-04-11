@@ -84,6 +84,11 @@ public class MainActivity extends AppCompatActivity implements UiRefreshCallback
         startActivityForResult(i, REQ_PICK_BUNDLE);
     }
 
+    void moveToLog() {
+        Intent intent = new Intent(MainActivity.this, LogActivity.class);
+        startActivity(intent);
+    }
+
     @Override
     protected void onActivityResult(int requestCode, int resultCode, @Nullable Intent data) {
         super.onActivityResult(requestCode, resultCode, data);

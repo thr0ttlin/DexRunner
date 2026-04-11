@@ -1,12 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    xmlns:tools="http://schemas.android.com/tools"
     package="com.thr0ttlin.dexrunner">
 
-    <!-- needed to read .dexs files pushed to /sdcard/DEXLab/ -->
-    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE"/>
-    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE"
-        tools:ignore="AllFilesAccessPolicy,ScopedStorage" />
+    <!--
+        NO storage permissions needed.
+        Bundles are pushed to the app's own external files directory:
+          /sdcard/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/
+        which is fully accessible to the app without any permission on all API levels.
+    -->
 
     <application
         android:name=".DexRunnerApp"
@@ -25,17 +26,25 @@
         </activity>
 
         <!--
-            Exported broadcast receiver for DEXLab VS Code extension.
-            Actions:
-              com.thr0ttlin.dexrunner.action.LOAD_BUNDLE
-              com.thr0ttlin.dexrunner.action.RUN_BUNDLE
+            Exported receiver for DEXLab VS Code extension commands.
+
+            LOAD_BUNDLE  — push + load a .dexs bundle
+            RUN_BUNDLE   — execute the currently loaded bundle
+            SET_SECRET   — provision the HMAC-SHA256 signing secret
         -->
+        <activity
+            android:name=".LogActivity"
+            android:exported="false"
+            android:parentActivityName=".MainActivity"/>
+
         <receiver
             android:name=".DEXLabReceiver"
             android:exported="true">
             <intent-filter>
                 <action android:name="com.thr0ttlin.dexrunner.action.LOAD_BUNDLE" />
                 <action android:name="com.thr0ttlin.dexrunner.action.RUN_BUNDLE" />
+                <action android:name="com.thr0ttlin.dexrunner.action.SET_SECRET" />
+                <action android:name="com.thr0ttlin.dexrunner.action.DIAG" />
             </intent-filter>
         </receiver>
 
