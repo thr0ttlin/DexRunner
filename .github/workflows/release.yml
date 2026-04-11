@@ -5,14 +5,15 @@ on:
     tags:
       - 'v*'
 
+permissions:
+  contents: write
+
 jobs:
   build:
     name: Build & publish release APK
     runs-on: ubuntu-latest
     environment: release
 
-    # Expose the secret as an env var at job level so we can check it in `if:` conditions.
-    # An unset secret becomes an empty string — that's the check we rely on below.
     env:
       KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
       KEY_ALIAS:       ${{ secrets.KEY_ALIAS }}
@@ -47,7 +48,6 @@ jobs:
       - name: List APK outputs
         run: find app/build/outputs/apk -name '*.apk' | sort
 
-      # ── Signed path ──────────────────────────────────────────────────────
       - name: Sign APK
         if: ${{ env.KEYSTORE_BASE64 != '' }}
         run: |
@@ -67,7 +67,6 @@ jobs:
 
           rm keystore.jks
 
-      # ── Unsigned fallback ────────────────────────────────────────────────
       - name: Rename APK (unsigned fallback)
         if: ${{ env.KEYSTORE_BASE64 == '' }}
         run: |
