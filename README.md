@@ -11,8 +11,8 @@ Designed for **proof-of-concept testing**, **Android IPC experiments**, and **se
 DEXLab compiles your Java payload and packages it into a `.dexs` bundle - a signed ZIP archive containing DEX files and metadata. DexRunner receives, verifies, and executes that bundle directly on the target device.
 
 ```
-[DEXLab Extension]  ->  .dexs bundle  ->  [DexRunner on device]
-      javac + d8 + pack                  verify + load + run
+ [DEXLab Extension]  ->  .dexs bundle  ->  [DexRunner on device]
+  javac + d8 + pack                         verify + load + run
 ```
 
 ---
@@ -64,9 +64,9 @@ A `.dexs` file is a ZIP archive produced by DEXLab:
 
 ```
 payload.dexs  (ZIP)
-├── config.json       ← metadata + HMAC-SHA256 signature
+├── config.json       <- metadata + HMAC-SHA256 signature
 ├── classes.dex
-└── classes2.dex      ← optional, multidex
+└── classes2.dex      <- optional, multidex
 ```
 
 `config.json` fields:
