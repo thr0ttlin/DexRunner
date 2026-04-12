@@ -88,13 +88,8 @@ payload.dexs  (ZIP)
 
 ## Remote Control via ADB Broadcast
 
-DexRunner accepts broadcast commands from the DEXLab extension or manually via `adb shell`.
+DexRunner accepts broadcast commands from the DEXLab extension or manually via `adb shell`, then DEXS bundle will be pushed to `/data/local/tmp/`.
 
-Bundles must be pushed to the app's own external directory - no storage permission required on any Android version:
-
-```
-/storage/emulated/0/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/
-```
 
 ### Provision signing secret (once per workspace)
 
@@ -111,7 +106,7 @@ adb shell am broadcast \
 adb shell am broadcast \
   -a com.thr0ttlin.dexrunner.action.LOAD_BUNDLE \
   -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
-  --es bundle_path /storage/emulated/0/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/payload.dexs \
+  --es bundle_path /data/local/tmp/DEXLab/payload.dexs \
   --es signature <hmac-sha256-hex>
 ```
 
@@ -121,7 +116,7 @@ adb shell am broadcast \
 adb shell am broadcast \
   -a com.thr0ttlin.dexrunner.action.RUN_BUNDLE \
   -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
-  --es bundle_path /storage/emulated/0/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/payload.dexs \
+  --es bundle_path /data/local/tmp/DEXLab/payload.dexs \
   --es signature <hmac-sha256-hex>
 ```
 
