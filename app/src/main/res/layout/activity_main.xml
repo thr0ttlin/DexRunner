@@ -113,6 +113,17 @@
                     android:alpha="0.55"
                     android:layout_marginBottom="10dp"/>
 
+                <!-- pack author -->
+                <TextView
+                    android:id="@+id/tvBundleAuthor"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:text="—"
+                    android:textAppearance="?attr/textAppearanceCaption"
+                    android:textColor="?attr/colorOnSurface"
+                    android:alpha="0.55"
+                    android:layout_marginBottom="10dp"/>
+
                 <!-- signature strip + label -->
                 <LinearLayout
                     android:orientation="horizontal"

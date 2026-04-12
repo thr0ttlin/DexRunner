@@ -24,6 +24,7 @@ public class MainUiBinder {
 
     // bundle info panel
     private TextView tvBundleName;
+    private TextView tvBundleAuthor;
     private TextView tvBundleEntry;
     private TextView tvBundleStats;
     private TextView tvBundleDate;
@@ -44,12 +45,13 @@ public class MainUiBinder {
         tvStatus    = activity.findViewById(R.id.tvStatus);
         vIndicator  = activity.findViewById(R.id.vIndicator);
 
-        tvBundleName  = activity.findViewById(R.id.tvBundleName);
-        tvBundleEntry = activity.findViewById(R.id.tvBundleEntry);
-        tvBundleStats = activity.findViewById(R.id.tvBundleStats);
-        tvBundleDate  = activity.findViewById(R.id.tvBundleDate);
-        tvBundleSig   = activity.findViewById(R.id.tvBundleSig);
-        vSigIndicator = activity.findViewById(R.id.vSigIndicator);
+        tvBundleName    = activity.findViewById(R.id.tvBundleName);
+        tvBundleAuthor  = activity.findViewById(R.id.tvBundleAuthor);
+        tvBundleEntry   = activity.findViewById(R.id.tvBundleEntry);
+        tvBundleStats   = activity.findViewById(R.id.tvBundleStats);
+        tvBundleDate    = activity.findViewById(R.id.tvBundleDate);
+        tvBundleSig     = activity.findViewById(R.id.tvBundleSig);
+        vSigIndicator   = activity.findViewById(R.id.vSigIndicator);
 
         swVerbose = activity.findViewById(R.id.swVerbose);
         swVerbose.setChecked(activity.isVerbose());
@@ -79,6 +81,7 @@ public class MainUiBinder {
 
     // ── bundle info panel ─────────────────────────────────────────────────
 
+    @SuppressLint("SetTextI18n")
     public void refreshBundleInfo() {
         BundleManager.BundleInfo info = bundleManager.getCurrentBundle();
 
@@ -87,6 +90,7 @@ public class MainUiBinder {
             tvBundleEntry.setText("—");
             tvBundleStats.setText("—");
             tvBundleDate.setText("—");
+            tvBundleAuthor.setText("—");
             tvBundleSig.setText("—");
             vSigIndicator.setBackgroundColor(0xFF888888);
             setIdleState();
@@ -100,6 +104,7 @@ public class MainUiBinder {
 
         String dateShort = m.date.length() > 10 ? m.date.substring(0, 19).replace("T", "  ") : m.date;
         tvBundleDate.setText("Packed: " + dateShort);
+        tvBundleAuthor.setText("Author: " + m.authorPOC);
 
         if (info.signatureOk) {
             tvBundleSig.setText("✓ Signature valid");

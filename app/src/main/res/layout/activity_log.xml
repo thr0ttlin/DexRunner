@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:orientation="vertical"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
@@ -12,6 +13,40 @@
         android:layout_height="?attr/actionBarSize"
         android:background="?attr/colorSurface"
         android:elevation="4dp"/>
+
+    <!-- Filter bar -->
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="48dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:gravity="center_vertical"
+        android:background="?attr/colorSurface">
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_weight="1"
+            android:layout_height="wrap_content"
+            android:text="Payload output only"
+            android:textAppearance="?attr/textAppearanceBody2"
+            android:textColor="?attr/colorOnSurface"/>
+
+        <!-- purple tint to match PAYLOAD colour -->
+        <androidx.appcompat.widget.SwitchCompat
+            android:id="@+id/swPayloadOnly"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            app:thumbTint="#CE93D8"
+            app:trackTint="#7B1FA2"/>
+    </LinearLayout>
+
+    <!-- thin divider -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="?attr/colorOnSurface"
+        android:alpha="0.08"/>
 
     <ScrollView
         android:id="@+id/scrollView"
@@ -30,5 +65,34 @@
             android:lineSpacingMultiplier="1.2"
             android:hint="No log entries yet."/>
     </ScrollView>
+
+
+    <!-- colour legend -->
+    <LinearLayout
+        android:orientation="horizontal"
+        android:layout_width="match_parent"
+        android:layout_height="32dp"
+        android:paddingStart="8dp"
+        android:paddingEnd="8dp"
+        android:gravity="center_vertical"
+        android:background="?attr/colorSurface"
+        android:elevation="4dp">
+
+        <TextView android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="D grey"
+            android:textSize="10sp" android:textColor="#9E9E9E" android:gravity="center"/>
+        <TextView android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="I info"
+            android:textSize="10sp" android:textColor="#80CBC4" android:gravity="center"/>
+        <TextView android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="W warn"
+            android:textSize="10sp" android:textColor="#FFCC80" android:gravity="center"/>
+        <TextView android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="E error"
+            android:textSize="10sp" android:textColor="#EF9A9A" android:gravity="center"/>
+        <TextView android:layout_width="0dp" android:layout_weight="1"
+            android:layout_height="wrap_content" android:text="P payload"
+            android:textSize="10sp" android:textColor="#CE93D8" android:gravity="center"/>
+    </LinearLayout>
 
 </LinearLayout>

@@ -2,8 +2,6 @@ package com.thr0ttlin.dexrunner;
 
 import android.content.Context;
 import android.net.Uri;
-import android.util.Log;
-import com.thr0ttlin.dexrunner.LogStore;
 
 import org.json.JSONObject;
 
@@ -23,21 +21,18 @@ import java.util.zip.ZipInputStream;
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
 
+import com.thr0ttlin.dexrunner.logger.LogStore;
+
 /**
  * Manages loading, verifying and caching a single .dexs bundle at a time.
  *
- * Storage strategy
- * ────────────────
- * DEXLab pushes bundles to the app's OWN external files directory:
- *   /sdcard/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/
- *
- * This path is owned by the app — NO storage permission required on any
- * Android version (API 21 – 36+). adb can write there without root.
- *
- * Set deployPath in dexlab.config.json to:
- *   /sdcard/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/
+ * Bundle format (ZIP):
+ *   config.json  – BundleMeta JSON including HMAC-SHA256 signature
+ *   classes.dex
+ *   classes2.dex … (optional multidex)
  */
 public class BundleManager {
+    public final int DEX_BUNDLE_VERSION = 100;
 
     public static class BundleInfo {
         public final BundleMeta meta;
@@ -134,8 +129,9 @@ public class BundleManager {
             }
         }
 
-        if (meta == null)          throw new Exception("config.json not found in bundle");
-        if (dexDataList.isEmpty()) throw new Exception("No .dex files found in bundle");
+        if (meta == null)                               throw new Exception("config.json not found in bundle");
+        if (dexDataList.isEmpty())                      throw new Exception("No .dex files found in bundle");
+        if (meta.version != this.DEX_BUNDLE_VERSION)    throw new Exception("Unsupported bundle version");
 
         // ── signature verification ────────────────────────────────────────
         boolean sigOk  = false;
@@ -247,7 +243,7 @@ public class BundleManager {
     /** Must produce the same JSON string as the VS Code extension's buildSignaturePayload(). */
     private static String buildSignaturePayload(BundleMeta m) {
         // Keys sorted alphabetically — mirrors Object.keys(meta).sort() in extension.ts
-        String[] keys = {"classes","date","dexes","entryFile","entryPoint","method","namePOC","version"};
+        String[] keys = {"authorPOC", "classes","date","dexes","entryFile","entryPoint", "method", "namePOC","version"};
         StringBuilder sb = new StringBuilder("{");
         for (int i = 0; i < keys.length; i++) {
             if (i > 0) sb.append(',');
@@ -259,6 +255,7 @@ public class BundleManager {
                 case "entryFile":  appendStr(sb, m.entryFile);                 break;
                 case "entryPoint": appendStr(sb, m.entryPoint);                break;
                 case "method":     appendStr(sb, m.method);                    break;
+                case "authorPOC":  appendStr(sb, m.authorPOC);                 break;
                 case "namePOC":    appendStr(sb, m.namePOC);                   break;
                 case "version":    sb.append(m.version);                       break;
             }

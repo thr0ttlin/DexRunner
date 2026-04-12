@@ -5,11 +5,11 @@ import android.content.Context;
 import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
-import android.util.Log;
-import com.thr0ttlin.dexrunner.LogStore;
 import android.widget.Toast;
 
 import java.io.File;
+
+import com.thr0ttlin.dexrunner.logger.LogStore;
 
 /**
  * Receives ADB broadcasts from the DEXLab VS Code extension.

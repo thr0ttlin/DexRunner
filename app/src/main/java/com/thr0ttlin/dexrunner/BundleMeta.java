@@ -9,6 +9,7 @@ public class BundleMeta {
 
     public final int     version;
     public final String  namePOC;
+    public final String  authorPOC;
     public final String  entryFile;
     public final String  entryPoint;
     public final String  method;
@@ -17,11 +18,12 @@ public class BundleMeta {
     public final String  date;
     public final String  signature;
 
-    private BundleMeta(int version, String namePOC, String entryFile,
+    private BundleMeta(int version, String namePOC, String authorPOC, String entryFile,
                        String entryPoint, String method, int classes,
                        int dexes, String date, String signature) {
         this.version    = version;
         this.namePOC    = namePOC;
+        this.authorPOC  = authorPOC;
         this.entryFile  = entryFile;
         this.entryPoint = entryPoint;
         this.method     = method;
@@ -35,6 +37,7 @@ public class BundleMeta {
         return new BundleMeta(
                 o.optInt("version", 1),
                 o.optString("namePOC", "unknown"),
+                o.optString("authorPOC", "unknown"),
                 o.optString("entryFile", "classes.dex"),
                 o.optString("entryPoint", "payload.Payload"),
                 o.optString("method", "run"),
@@ -49,6 +52,7 @@ public class BundleMeta {
     public String toString() {
         return "BundleMeta{" +
                 "namePOC='" + namePOC + '\'' +
+                ", authorPOC='" + authorPOC + '\'' +
                 ", entryPoint='" + entryPoint + '\'' +
                 ", method='" + method + '\'' +
                 ", classes=" + classes +
