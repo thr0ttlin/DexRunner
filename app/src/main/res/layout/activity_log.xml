@@ -63,7 +63,7 @@
             android:textColor="?attr/colorOnSurface"
             android:textIsSelectable="true"
             android:lineSpacingMultiplier="1.2"
-            android:hint="No log entries yet."/>
+            android:hint="No log entries yet"/>
     </ScrollView>
 
 

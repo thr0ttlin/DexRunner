@@ -39,7 +39,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:padding="14dp"
-                    android:text="Idle — no bundle loaded"
+                    android:text="Idle: no bundle loaded"
                     android:textAppearance="?attr/textAppearanceBody2"
                     android:textColor="?attr/colorOnSurface"/>
             </LinearLayout>
@@ -64,88 +64,135 @@
                 <TextView
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="LOADED BUNDLE"
+                    android:text="BUNDLE"
                     android:textAppearance="?attr/textAppearanceOverline"
                     android:textColor="?attr/colorPrimary"
                     android:layout_marginBottom="10dp"/>
 
-                <!-- POC name (big) -->
-                <TextView
-                    android:id="@+id/tvBundleName"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="No bundle loaded"
-                    android:textAppearance="?attr/textAppearanceHeadline6"
-                    android:textColor="?attr/colorOnSurface"
-                    android:layout_marginBottom="6dp"/>
-
-                <!-- entry point -->
-                <TextView
-                    android:id="@+id/tvBundleEntry"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="—"
-                    android:textAppearance="?attr/textAppearanceBody2"
-                    android:fontFamily="monospace"
-                    android:textColor="?attr/colorOnSurface"
-                    android:alpha="0.75"
-                    android:layout_marginBottom="4dp"/>
-
-                <!-- stats: dexes · classes -->
-                <TextView
-                    android:id="@+id/tvBundleStats"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="—"
-                    android:textAppearance="?attr/textAppearanceCaption"
-                    android:textColor="?attr/colorOnSurface"
-                    android:alpha="0.65"
-                    android:layout_marginBottom="4dp"/>
-
-                <!-- pack date -->
-                <TextView
-                    android:id="@+id/tvBundleDate"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="—"
-                    android:textAppearance="?attr/textAppearanceCaption"
-                    android:textColor="?attr/colorOnSurface"
-                    android:alpha="0.55"
-                    android:layout_marginBottom="4dp"/>
-
-                <!-- pack author -->
-                <TextView
-                    android:id="@+id/tvBundleAuthor"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:text="—"
-                    android:textAppearance="?attr/textAppearanceCaption"
-                    android:textColor="?attr/colorOnSurface"
-                    android:alpha="0.55"
-                    android:layout_marginBottom="10dp"/>
-
-                <!-- signature strip + label -->
+                <!-- Empty state shown when no bundle is loaded. -->
                 <LinearLayout
-                    android:orientation="horizontal"
+                    android:id="@+id/layoutBundleEmpty"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
+                    android:gravity="center_horizontal"
+                    android:orientation="vertical"
+                    android:paddingTop="18dp"
+                    android:paddingBottom="26dp"
+                    android:visibility="visible">
 
-                    <View
-                        android:id="@+id/vSigIndicator"
-                        android:layout_width="10dp"
-                        android:layout_height="10dp"
-                        android:background="@drawable/circle_indicator"
-                        android:layout_marginEnd="8dp"/>
+                    <ImageView
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_upload"
+                        android:alpha="0.8"
+                        app:tint="?attr/colorPrimary"/>
 
                     <TextView
-                        android:id="@+id/tvBundleSig"
-                        android:layout_width="wrap_content"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:gravity="center"
+                        android:text="No bundle loaded"
+                        android:textAppearance="?attr/textAppearanceSubtitle1"
+                        android:textColor="?attr/colorOnSurface"/>
+
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="4dp"
+                        android:gravity="center"
+                        android:text="Load a .dexs bundle to view its metadata here"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        android:textColor="?attr/colorOnSurface"
+                        android:alpha="0.65"/>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:id="@+id/layoutBundleDetails"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical"
+                    android:visibility="gone">
+
+                    <!-- POC name (big) -->
+                    <TextView
+                        android:id="@+id/tvBundleName"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="No bundle loaded"
+                        android:textAppearance="?attr/textAppearanceHeadline6"
+                        android:textColor="?attr/colorOnSurface"
+                        android:layout_marginBottom="6dp"/>
+
+                    <!-- entry point -->
+                    <TextView
+                        android:id="@+id/tvBundleEntry"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="—"
+                        android:textAppearance="?attr/textAppearanceBody2"
+                        android:fontFamily="monospace"
+                        android:textColor="?attr/colorOnSurface"
+                        android:alpha="0.75"
+                        android:layout_marginBottom="4dp"/>
+
+                    <!-- stats: dexes · classes -->
+                    <TextView
+                        android:id="@+id/tvBundleStats"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:text="—"
                         android:textAppearance="?attr/textAppearanceCaption"
                         android:textColor="?attr/colorOnSurface"
-                        android:alpha="0.7"/>
+                        android:alpha="0.65"
+                        android:layout_marginBottom="4dp"/>
+
+                    <!-- pack date -->
+                    <TextView
+                        android:id="@+id/tvBundleDate"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="—"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textColor="?attr/colorOnSurface"
+                        android:alpha="0.55"
+                        android:layout_marginBottom="4dp"/>
+
+                    <!-- pack author -->
+                    <TextView
+                        android:id="@+id/tvBundleAuthor"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:text="—"
+                        android:textAppearance="?attr/textAppearanceCaption"
+                        android:textColor="?attr/colorOnSurface"
+                        android:alpha="0.55"
+                        android:layout_marginBottom="10dp"/>
+
+                    <!-- signature strip + label -->
+                    <LinearLayout
+                        android:orientation="horizontal"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical">
+
+                        <View
+                            android:id="@+id/vSigIndicator"
+                            android:layout_width="10dp"
+                            android:layout_height="10dp"
+                            android:background="@drawable/circle_indicator"
+                            android:layout_marginEnd="8dp"/>
+
+                        <TextView
+                            android:id="@+id/tvBundleSig"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:text="—"
+                            android:textAppearance="?attr/textAppearanceCaption"
+                            android:textColor="?attr/colorOnSurface"
+                            android:alpha="0.7"/>
+                    </LinearLayout>
                 </LinearLayout>
             </LinearLayout>
         </androidx.cardview.widget.CardView>
@@ -216,63 +263,24 @@
             </LinearLayout>
         </androidx.cardview.widget.CardView>
 
-        <!-- ── Settings card ──────────────────────────────────────── -->
-        <androidx.cardview.widget.CardView
+        <!-- Settings shortcut between actions and build information. -->
+        <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            app:cardCornerRadius="12dp"
-            app:cardElevation="2dp"
-            app:cardBackgroundColor="?attr/colorSurface">
+            android:layout_marginBottom="4dp"
+            android:gravity="center"
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:orientation="vertical"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:padding="16dp">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="SETTINGS"
-                    android:textAppearance="?attr/textAppearanceOverline"
-                    android:textColor="?attr/colorPrimary"
-                    android:layout_marginBottom="10dp"/>
-
-                <LinearLayout
-                    android:orientation="horizontal"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical">
-
-                    <LinearLayout
-                        android:orientation="vertical"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1">
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Verbose Logging"
-                            android:textAppearance="?attr/textAppearanceBody1"
-                            android:textColor="?attr/colorOnSurface"/>
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="Emit detailed logcat output"
-                            android:textAppearance="?attr/textAppearanceCaption"
-                            android:textColor="?attr/colorOnSurface"
-                            android:alpha="0.6"/>
-                    </LinearLayout>
-
-                    <androidx.appcompat.widget.SwitchCompat
-                        android:id="@+id/swVerbose"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"/>
-                </LinearLayout>
-            </LinearLayout>
-        </androidx.cardview.widget.CardView>
+            <ImageButton
+                android:id="@+id/btnSettings"
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Settings"
+                android:padding="12dp"
+                android:src="@drawable/ic_settings"
+                app:tint="?attr/colorOnSurface" />
+        </LinearLayout>
 
         <TextView
             android:layout_width="match_parent"

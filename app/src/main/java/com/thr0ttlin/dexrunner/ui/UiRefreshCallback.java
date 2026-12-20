@@ -1,4 +1,4 @@
-package com.thr0ttlin.dexrunner;
+package com.thr0ttlin.dexrunner.ui;
 
 /**
  * Callback registered by MainActivity so that BundleManager and
@@ -7,4 +7,7 @@ package com.thr0ttlin.dexrunner;
  */
 public interface UiRefreshCallback {
     void onBundleChanged();
+    default void onExecutionStateChanged(boolean running) {
+        // Optional callback for screens with execution controls.
+    }
 }

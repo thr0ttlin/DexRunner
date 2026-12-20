@@ -1,20 +1,21 @@
-package com.thr0ttlin.dexrunner;
+package com.thr0ttlin.dexrunner.ui;
 
 import android.annotation.SuppressLint;
-import android.content.Context;
-import android.graphics.Color;
 import android.view.View;
-import android.widget.CompoundButton;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import androidx.appcompat.widget.SwitchCompat;
+
+import com.google.android.material.button.MaterialButton;
+import com.thr0ttlin.dexrunner.DexRunnerApp;
+import com.thr0ttlin.dexrunner.R;
+import com.thr0ttlin.dexrunner.bundle.BundleManager;
+import com.thr0ttlin.dexrunner.bundle.BundleMeta;
 
 /**
  * Separates all view-binding and UI-event logic from MainActivity.
  */
 public class MainUiBinder {
-
     private final MainActivity   activity;
     private final BundleManager  bundleManager;
 
@@ -30,9 +31,9 @@ public class MainUiBinder {
     private TextView tvBundleDate;
     private TextView tvBundleSig;
     private View     vSigIndicator;
-
-    // verbose toggle
-    private SwitchCompat swVerbose;
+    private View     layoutBundleEmpty;
+    private View     layoutBundleDetails;
+    private MaterialButton btnRun;
 
     public MainUiBinder(MainActivity activity, BundleManager bundleManager) {
         this.activity      = activity;
@@ -52,19 +53,19 @@ public class MainUiBinder {
         tvBundleDate    = activity.findViewById(R.id.tvBundleDate);
         tvBundleSig     = activity.findViewById(R.id.tvBundleSig);
         vSigIndicator   = activity.findViewById(R.id.vSigIndicator);
+        layoutBundleEmpty   = activity.findViewById(R.id.layoutBundleEmpty);
+        layoutBundleDetails = activity.findViewById(R.id.layoutBundleDetails);
 
-        swVerbose = activity.findViewById(R.id.swVerbose);
-        swVerbose.setChecked(activity.isVerbose());
-        swVerbose.setOnCheckedChangeListener((btn, isChecked) -> {
-            activity.setVerbose(isChecked);
-            ((DexRunnerApp) activity.getApplication()).setVerbose(isChecked);
-        });
+        activity.findViewById(R.id.btnSettings)
+                .setOnClickListener(v -> activity.openSettings());
 
         activity.findViewById(R.id.btnLoadBundle)
                 .setOnClickListener(v -> activity.pickBundleFile());
 
-        activity.findViewById(R.id.btnRun)
-                .setOnClickListener(v -> activity.runCurrentPayload());
+//        activity.findViewById(R.id.btnRun)
+//                .setOnClickListener(v -> activity.runCurrentPayload());
+        btnRun = activity.findViewById(R.id.btnRun);
+        btnRun.setOnClickListener(v -> activity.toggleCurrentPayload());
 
         activity.findViewById(R.id.btnClearBundle)
                 .setOnClickListener(v -> confirmClear());
@@ -72,7 +73,8 @@ public class MainUiBinder {
         activity.findViewById(R.id.btnViewLog)
                 .setOnClickListener(v -> activity.moveToLog());
 
-        setIdleState();
+//        setIdleState();
+        refreshExecutionState(((DexRunnerApp) activity.getApplication()).isExecutionActive());
     }
 
     public void unbind() {
@@ -86,6 +88,8 @@ public class MainUiBinder {
         BundleManager.BundleInfo info = bundleManager.getCurrentBundle();
 
         if (info == null) {
+            layoutBundleDetails.setVisibility(View.GONE);
+            layoutBundleEmpty.setVisibility(View.VISIBLE);
             tvBundleName.setText("No bundle loaded");
             tvBundleEntry.setText("—");
             tvBundleStats.setText("—");
@@ -93,28 +97,87 @@ public class MainUiBinder {
             tvBundleAuthor.setText("—");
             tvBundleSig.setText("—");
             vSigIndicator.setBackgroundColor(0xFF888888);
-            setIdleState();
+            refreshExecutionState(((DexRunnerApp) activity.getApplication()).isExecutionActive());
             return;
         }
+
+        layoutBundleEmpty.setVisibility(View.GONE);
+        layoutBundleDetails.setVisibility(View.VISIBLE);
 
         BundleMeta m = info.meta;
         tvBundleName.setText(m.namePOC);
         tvBundleEntry.setText(m.entryPoint + "." + m.method + "()");
-        tvBundleStats.setText(m.dexes + " dex file(s)  ·  " + m.classes + " classes");
+        tvBundleStats.setText(m.dexCount + " dex file(s)  ·  " + m.classes + " classes");
 
         String dateShort = m.date.length() > 10 ? m.date.substring(0, 19).replace("T", "  ") : m.date;
         tvBundleDate.setText("Packed: " + dateShort);
         tvBundleAuthor.setText("Author: " + m.authorPOC);
 
-        if (info.signatureOk) {
-            tvBundleSig.setText("✓ Signature valid");
-            vSigIndicator.setBackgroundColor(0xFF4CAF50);
-        } else {
-            tvBundleSig.setText("✗ Signature invalid / not verified");
-            vSigIndicator.setBackgroundColor(0xFFF44336);
+        switch (info.trustStatus) {
+            case TRUSTED:
+                tvBundleSig.setText("✓ Signature verified · trusted signer");
+                vSigIndicator.setBackgroundColor(0xFF4CAF50);
+                break;
+            case PENDING_TRUST:
+                tvBundleSig.setText("! Signer verification required");
+                vSigIndicator.setBackgroundColor(0xFFFFC107);
+                break;
+            case PENDING_UNSIGNED:
+                tvBundleSig.setText("! Unsigned · explicit approval required");
+                vSigIndicator.setBackgroundColor(0xFFFF9800);
+                break;
+            case UNSIGNED_ALLOWED:
+                tvBundleSig.setText("⚠ Unsigned · allowed for this load only");
+                vSigIndicator.setBackgroundColor(0xFFFF9800);
+                break;
         }
 
         setReadyState(m.namePOC);
+        refreshExecutionState(((DexRunnerApp) activity.getApplication()).isExecutionActive());
+    }
+
+    @SuppressLint("SetTextI18n")
+    public void refreshExecutionState(boolean running) {
+        if (btnRun != null) {
+            if (running) {
+                btnRun.setText("Stop Payload");
+                btnRun.setIconResource(R.drawable.ic_stop);
+            } else {
+                btnRun.setText("Run Payload");
+                btnRun.setIconResource(R.drawable.ic_play);
+            }
+        }
+        refreshStatus(running);
+    }
+
+    @SuppressLint("SetTextI18n")
+    private void refreshStatus(boolean running) {
+        if (running) {
+            tvStatus.setText("Working...");
+            vIndicator.setBackgroundColor(0xFFFFC107);
+            return;
+        }
+
+        BundleManager.BundleInfo info = bundleManager.getCurrentBundle();
+        if (info == null) {
+            setIdleState();
+            return;
+        }
+
+        switch (info.trustStatus) {
+            case TRUSTED:
+                setReadyState(info.meta.namePOC);
+                break;
+            case PENDING_TRUST:
+                setInfoState("Verification required: " + info.meta.namePOC);
+                break;
+            case PENDING_UNSIGNED:
+                setInfoState("Unsigned bundle: approval required");
+                break;
+            case UNSIGNED_ALLOWED:
+                setReadyState(info.meta.namePOC + " (unsigned)");
+                break;
+        }
     }
 
     // ── status helpers ─────────────────────────────────────────────────────
@@ -122,7 +185,7 @@ public class MainUiBinder {
     @SuppressLint("SetTextI18n")
     void setIdleState() {
         activity.runOnUiThread(() -> {
-            tvStatus.setText("Idle — no bundle loaded");
+            tvStatus.setText("Idle: no bundle loaded");
             vIndicator.setBackgroundColor(0xFF9E9E9E);
         });
     }
@@ -143,13 +206,13 @@ public class MainUiBinder {
         });
     }
 
-    @SuppressLint("SetTextI18n")
-    void setSuccessState(String text) {
-        activity.runOnUiThread(() -> {
-            tvStatus.setText(text);
-            vIndicator.setBackgroundColor(0xFF4CAF50);
-        });
-    }
+//    @SuppressLint("SetTextI18n")
+//    void setSuccessState(String text) {
+//        activity.runOnUiThread(() -> {
+//            tvStatus.setText(text);
+//            vIndicator.setBackgroundColor(0xFF4CAF50);
+//        });
+//    }
 
     @SuppressLint("SetTextI18n")
     void setErrorState(String text) {
@@ -167,9 +230,13 @@ public class MainUiBinder {
                 .setTitle("Clear bundle")
                 .setMessage("Unload current bundle and delete cached DEX files?")
                 .setPositiveButton("Clear", (d, w) -> {
-                    bundleManager.clearBundleFiles();
-                    refreshBundleInfo();
-                    Toast.makeText(activity, "Bundle cleared", Toast.LENGTH_SHORT).show();
+                    try {
+                        bundleManager.clearBundleFiles();
+                        refreshBundleInfo();
+                        Toast.makeText(activity, "Bundle cleared", Toast.LENGTH_SHORT).show();
+                    } catch (IllegalStateException e) {
+                        Toast.makeText(activity, e.getMessage(), Toast.LENGTH_SHORT).show();
+                    }
                 })
                 .setNegativeButton("Cancel", null)
                 .show();

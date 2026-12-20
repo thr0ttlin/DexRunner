@@ -1,6 +1,5 @@
-package com.thr0ttlin.dexrunner;
+package com.thr0ttlin.dexrunner.ui;
 
-import android.annotation.SuppressLint;
 import android.content.ClipData;
 import android.content.ClipboardManager;
 import android.content.Context;
@@ -14,7 +13,6 @@ import android.text.style.ForegroundColorSpan;
 import android.view.Menu;
 import android.view.MenuItem;
 import android.view.View;
-import android.widget.CompoundButton;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
@@ -24,22 +22,17 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.appcompat.widget.SwitchCompat;
 import androidx.appcompat.widget.Toolbar;
 
-import com.thr0ttlin.dexrunner.logger.LogStore;
-
-import java.util.List;
+import com.thr0ttlin.dexrunner.logging.LogStore;
+import com.thr0ttlin.dexrunner.R;
+import com.thr0ttlin.dexrunner.logging.LogTags;
 
 public class LogActivity extends AppCompatActivity {
-
-    private static final String TAG = MainActivity.TAG;
-
+    private static final String TAG = LogTags.APP;
     private TextView    tvLog;
     private ScrollView  scrollView;
     private SwitchCompat swPayloadOnly;
-
     private boolean payloadOnly = false;
-
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
-
     private static final int COL_DEBUG   = 0xFF9E9E9E;
     private static final int COL_INFO    = 0xFF80CBC4;
     private static final int COL_WARN    = 0xFFFFCC80;
@@ -66,12 +59,9 @@ public class LogActivity extends AppCompatActivity {
         tvLog.setTextSize(11f);
 
         swPayloadOnly.setOnCheckedChangeListener((btn, checked) -> {
-            payloadOnly = checked;
-            renderAll();  // re-render from buffer with new filter
+            payloadOnly = checked; renderAll();  // re-render from buffer with new filter
         });
-
         renderAll();
-
         LogStore.get().setListener(entry -> mainHandler.post(() -> {
             if (passesFilter(entry)) appendEntry(entry);
         }));
@@ -127,8 +117,7 @@ public class LogActivity extends AppCompatActivity {
     private void appendEntry(LogStore.Entry entry) {
         String line = entry.formatted() + "\n";
         SpannableString span = new SpannableString(line);
-        span.setSpan(new ForegroundColorSpan(colorFor(entry.level)),
-                0, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        span.setSpan(new ForegroundColorSpan(colorFor(entry.level)), 0, line.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         tvLog.append(span);
         scrollView.post(() -> scrollView.fullScroll(View.FOCUS_DOWN));
     }

@@ -5,18 +5,29 @@
     <!--
         NO storage permissions needed.
         Bundles are pushed to the app's own external files directory:
-          /sdcard/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/
+          /sdcard/Android/data/com.thr0ttlin.dexrunner/files/
         which is fully accessible to the app without any permission on all API levels.
     -->
+
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.INTERNET" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
 
     <application
         android:name=".DexRunnerApp"
         android:allowBackup="false"
         android:label="@string/app_name"
-        android:theme="@style/Theme.DexRunner">
+        android:theme="@style/Theme.DexRunner"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round">
 
         <activity
-            android:name=".MainActivity"
+            android:name=".ui.MainActivity"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
@@ -25,17 +36,44 @@
             </intent-filter>
         </activity>
 
+        <service
+            android:name=".execution.PayloadExecutionService"
+            android:process=":payload"
+            android:enabled="true"
+            android:exported="false"
+            android:stopWithTask="false"
+            android:foregroundServiceType="specialUse">
+
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="User-initiated Android security testing payload execution" />
+
+        </service>
+
+        <receiver
+            android:name=".notification.RunnerActionReceiver"
+            android:enabled="true"
+            android:exported="false" />
+
+        <!-- Main-process endpoint for state and log IPC from :payload. -->
+        <service
+            android:name=".ipc.PayloadBridgeService"
+            android:enabled="true"
+            android:exported="false" />
         <!--
             Exported receiver for DEXLab VS Code extension commands.
 
             LOAD_BUNDLE  — push + load a .dexs bundle
             RUN_BUNDLE   — execute the currently loaded bundle
-            SET_SECRET   — provision the HMAC-SHA256 signing secret
         -->
         <activity
-            android:name=".LogActivity"
+            android:name=".ui.SettingsActivity"
+            android:exported="false" />
+
+        <activity
+            android:name=".ui.LogActivity"
             android:exported="false"
-            android:parentActivityName=".MainActivity"/>
+            android:parentActivityName=".ui.MainActivity"/>
 
         <receiver
             android:name=".DEXLabReceiver"
@@ -43,7 +81,6 @@
             <intent-filter>
                 <action android:name="com.thr0ttlin.dexrunner.action.LOAD_BUNDLE" />
                 <action android:name="com.thr0ttlin.dexrunner.action.RUN_BUNDLE" />
-                <action android:name="com.thr0ttlin.dexrunner.action.SET_SECRET" />
                 <action android:name="com.thr0ttlin.dexrunner.action.DIAG" />
             </intent-filter>
         </receiver>

@@ -24,7 +24,7 @@
     <color name="on_surface_light">#FF1A1A2E</color>   <!-- deep navy-dark text -->
 
     <!-- Dark theme surfaces (Telegram-style dark: not pitch black) -->
-    <color name="background_dark">#FF17212B</color>    <!-- Telegram dark bg -->
+    <color name="background_dark">#FF17212B</color>    <!-- dark bg -->
     <color name="surface_dark">#FF1E2C3A</color>       <!-- card surface -->
     <color name="on_surface_dark">#FFE8EAF6</color>    <!-- soft white text -->
 </resources>

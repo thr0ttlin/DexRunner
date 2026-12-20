@@ -6,43 +6,41 @@ import android.content.Intent;
 import android.os.Handler;
 import android.os.Looper;
 import android.widget.Toast;
+import androidx.core.content.ContextCompat;
 
 import java.io.File;
 
-import com.thr0ttlin.dexrunner.logger.LogStore;
+import com.thr0ttlin.dexrunner.logging.LogStore;
+import com.thr0ttlin.dexrunner.bundle.BundleManager;
+import com.thr0ttlin.dexrunner.execution.PayloadExecutionService;
+import com.thr0ttlin.dexrunner.logging.LogTags;
 
 /**
  * Receives ADB broadcasts from the DEXLab VS Code extension.
- *
- * ── Actions ──────────────────────────────────────────────────────────────────
- *
- * LOAD_BUNDLE
+ * <p>
+ * ── Actions ───────────────────────────────────
+ * <p>
+ * LOAD_BUNDLE:
+ * <p>
  *   adb shell am broadcast \
  *     -a com.thr0ttlin.dexrunner.action.LOAD_BUNDLE \
- *     -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
- *     --es bundle_path /sdcard/Android/data/com.thr0ttlin.dexrunner/files/DEXLab/payload.dexs \
- *     --es signature <hmac-sha256-hex>
- *
- * RUN_BUNDLE
- *   --es bundle_path  (optional, uses last loaded bundle if absent)
- *   --es entry_class  (optional, overrides meta)
- *   --es entry_method (optional, overrides meta)
- *   --es signature    (optional)
- *
- * SET_SECRET  — provision HMAC secret from dexlab.config.json bundleSecret
+ *     -n com.thr0ttlin.dexrunner/.DEXLabReceiver
+ * <p>
+ *   Loads the newest .dexs file from BundleManager.getInboxDir(context).
+ * <p>
+ * RUN_BUNDLE:
+ * <p>
  *   adb shell am broadcast \
- *     -a com.thr0ttlin.dexrunner.action.SET_SECRET \
+ *     -a com.thr0ttlin.dexrunner.action.RUN_BUNDLE \
  *     -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
- *     --es secret <bundleSecret>
+ *     --es entry_class <class>   (optional, overrides metadata) \
+ *     --es entry_method <method> (optional, overrides metadata)
  */
 public class DEXLabReceiver extends BroadcastReceiver {
-
-    private static final String TAG = MainActivity.TAG;
-
-    static final String ACTION_LOAD       = "com.thr0ttlin.dexrunner.action.LOAD_BUNDLE";
-    static final String ACTION_RUN        = "com.thr0ttlin.dexrunner.action.RUN_BUNDLE";
-    static final String ACTION_SET_SECRET = "com.thr0ttlin.dexrunner.action.SET_SECRET";
-    static final String ACTION_DIAG        = "com.thr0ttlin.dexrunner.action.DIAG";
+    private static final String TAG = LogTags.APP;
+    static final String ACTION_LOAD = "com.thr0ttlin.dexrunner.action.LOAD_BUNDLE";
+    static final String ACTION_RUN = "com.thr0ttlin.dexrunner.action.RUN_BUNDLE";
+    static final String ACTION_DIAG = "com.thr0ttlin.dexrunner.action.DIAG";
 
     @Override
     public void onReceive(Context context, Intent intent) {
@@ -51,183 +49,139 @@ public class DEXLabReceiver extends BroadcastReceiver {
         String action = intent.getAction();
         LogStore.get().d(TAG, "Broadcast: " + action);
 
-        DexRunnerApp app     = (DexRunnerApp) context.getApplicationContext();
-        boolean      verbose = app.isVerbose();
+        DexRunnerApp app = (DexRunnerApp) context.getApplicationContext();
+        boolean verbose = app.isVerbose();
 
         switch (action) {
             case ACTION_LOAD:
-                handleLoad(context, app, intent, verbose);
+                handleLoad(context, app, verbose);
                 break;
             case ACTION_RUN:
-                handleRun(context, app, intent, verbose);
-                break;
-            case ACTION_SET_SECRET:
-                handleSetSecret(context, app, intent);
+                handleRun(context, intent);
                 break;
             case ACTION_DIAG:
-                handleDiag(context, app);
+                handleDiag(context);
                 break;
         }
     }
 
     // ── DIAG ──────────────────────────────────────────────────────────────
 
-    private void handleDiag(Context context, DexRunnerApp app) {
+    private void handleDiag(Context context) {
         File inboxDir = BundleManager.getInboxDir(context);
         LogStore.get().i(TAG, "=== DIAG ===");
         LogStore.get().i(TAG, "inboxDir exists=" + inboxDir.exists() + " path=" + inboxDir.getAbsolutePath());
         File[] files = inboxDir.listFiles();
-        if (files == null) {
-            LogStore.get().i(TAG, "listFiles() returned null (no access or empty)");
-        } else {
+        if (files == null) { LogStore.get().i(TAG, "listFiles() returned null (no access or empty)"); }
+        else {
             LogStore.get().i(TAG, "listFiles() count=" + files.length);
             for (File f : files) LogStore.get().i(TAG, "  " + f.getName() + " size=" + f.length());
         }
         // Also check getExternalFilesDirs (all volumes)
         File[] extDirs = context.getExternalFilesDirs(null);
-        for (File d : extDirs) {
-            LogStore.get().i(TAG, "externalFilesDir: " + (d != null ? d.getAbsolutePath() : "null"));
-        }
+        for (File d : extDirs) { LogStore.get().i(TAG, "externalFilesDir: " + (d != null ? d.getAbsolutePath() : "null")); }
         LogStore.get().i(TAG, "=== END DIAG ===");
         toast(context, "Diag logged — check logcat DexRunner");
     }
 
-    // ── SET_SECRET ────────────────────────────────────────────────────────
-
-    private void handleSetSecret(Context context, DexRunnerApp app, Intent intent) {
-        String secret = intent.getStringExtra("secret");
-        if (secret == null || secret.isEmpty()) {
-            LogStore.get().e(TAG, "SET_SECRET: 'secret' extra missing");
-            toast(context, "DEXLab: secret extra missing");
-            return;
-        }
-        app.getBundleManager().storeSecret(secret);
-        LogStore.get().i(TAG, "SET_SECRET: secret stored (" + secret.length() + " chars)");
-        toast(context, "DEXLab: bundle secret stored");
-        app.notifyBundleChanged();
-    }
-
-    // ── LOAD_BUNDLE ───────────────────────────────────────────────────────
-
-    private void handleLoad(Context context, DexRunnerApp app, Intent intent, boolean verbose) {
-        String bundlePath = intent.getStringExtra("bundle_path");
-        String signature  = intent.getStringExtra("signature");
-
-        if (bundlePath == null || bundlePath.isEmpty()) {
-            LogStore.get().e(TAG, "LOAD_BUNDLE: bundle_path extra missing");
-            toast(context, "DEXLab: bundle_path missing");
-            return;
-        }
-
-        if (verbose) LogStore.get().d(TAG, "LOAD_BUNDLE: " + bundlePath);
-
-        File file = new File(bundlePath);
+    private void handleLoad(Context context, DexRunnerApp app, boolean verbose) {
         try {
-            app.getBundleManager().loadBundleFromFile(file, signature);
-            String name = bundleName(app);
-            LogStore.get().i(TAG, "Bundle loaded: " + name);
-            toast(context, "Loaded: " + name);
+            File bundleFile = findLatestBundle(context);
+            if (verbose) LogStore.get().d(TAG, "LOAD_BUNDLE: " + bundleFile.getAbsolutePath());
+
+            app.getBundleManager().loadBundleFromFile(bundleFile);
+            BundleManager.BundleInfo bundle = app.getBundleManager().getCurrentBundle();
+            if (bundle == null) throw new IllegalStateException("Bundle load produced no state");
+
+            switch (bundle.trustStatus) {
+                case TRUSTED:
+                    toast(context, "Loaded and verified: " + bundle.meta.namePOC);
+                    break;
+                case PENDING_TRUST:
+                    toast(context, "Loaded: open DexRunner to verify the signer");
+                    break;
+                case PENDING_UNSIGNED:
+                    toast(context, "Unsigned bundle: open DexRunner to approve or reject");
+                    break;
+                case UNSIGNED_ALLOWED:
+                    toast(context, "Loaded unsigned bundle: " + bundle.meta.namePOC);
+                    break;
+            }
+            LogStore.get().d(TAG, "Bundle received: " + bundle.meta.namePOC
+                    + " | trust=" + bundle.trustStatus);
             app.notifyBundleChanged();
         } catch (Exception e) {
             LogStore.get().e(TAG, "LOAD_BUNDLE failed", e);
+            app.notifyBundleChanged();
             toast(context, "Load error: " + e.getMessage());
         }
     }
 
-    // ── RUN_BUNDLE ────────────────────────────────────────────────────────
+    /**
+     * DEXLab pushes bundles into the inbox directory. LOAD_BUNDLE intentionally
+     * has no path extra, so use the most recently modified .dexs file.
+     */
+    private File findLatestBundle(Context context) throws Exception {
+        File inboxDir = BundleManager.getInboxDir(context);
+        File[] files = inboxDir.listFiles();
+        if (files == null) { throw new Exception("Unable to list bundle directory: " + inboxDir.getAbsolutePath()); }
 
-    private void handleRun(Context context, DexRunnerApp app, Intent intent, boolean verbose) {
-        String bundlePath  = intent.getStringExtra("bundle_path");
-        String entryClass  = intent.getStringExtra("entry_class");
-        String entryMethod = intent.getStringExtra("entry_method");
-        String signature   = intent.getStringExtra("signature");
-
-        BundleManager bm = app.getBundleManager();
-
-        // Optionally load a new bundle first
-        if (bundlePath != null && !bundlePath.isEmpty()) {
-            File file = new File(bundlePath);
-            if (file.exists()) {
-                try {
-                    if (verbose) LogStore.get().d(TAG, "RUN_BUNDLE: loading " + bundlePath);
-                    bm.loadBundleFromFile(file, signature);
-                    String name = bundleName(app);
-                    LogStore.get().i(TAG, "Bundle loaded for run: " + name);
-                    app.notifyBundleChanged();
-                } catch (Exception e) {
-                    LogStore.get().e(TAG, "RUN_BUNDLE load failed", e);
-                    toast(context, "Load error: " + e.getMessage());
-                    return;
-                }
-            } else {
-                LogStore.get().e(TAG, "RUN_BUNDLE: file not found: " + bundlePath);
-                toast(context, "File not found: " + new File(bundlePath).getName());
-                return;
+        File latest = null;
+        for (File file : files) {
+            if (!file.isFile() || !file.getName().endsWith(".dexs")) continue;
+            if (latest == null
+                    || file.lastModified() > latest.lastModified()
+                    || (file.lastModified() == latest.lastModified()
+                    && file.getName().compareTo(latest.getName()) > 0)) {
+                latest = file;
             }
         }
 
-        BundleManager.BundleInfo bundle = bm.getCurrentBundle();
+        if (latest == null) { throw new Exception("No .dexs bundle found in: " + inboxDir.getAbsolutePath()); }
+        return latest;
+    }
+
+    private void handleRun(Context context, Intent intent) {
+        DexRunnerApp app = (DexRunnerApp) context.getApplicationContext();
+        if (app.isExecutionActive()) {
+            toast(context, "Payload is already running");
+            return;
+        }
+        BundleManager.BundleInfo bundle = app.getBundleManager().getCurrentBundle();
         if (bundle == null) {
-            LogStore.get().e(TAG, "RUN_BUNDLE: no bundle loaded");
-            toast(context, "DEXLab: no bundle loaded");
+            toast(context, "No bundle loaded");
+            return;
+        }
+        if (!bundle.isRunnable()) {
+            app.notifyBundleChanged();
+            toast(context, "Bundle verification is required before execution");
             return;
         }
 
-        final BundleManager.BundleInfo effective;
-        if ((entryClass  != null && !entryClass.isEmpty()) ||
-                (entryMethod != null && !entryMethod.isEmpty())) {
-            effective = withOverride(bundle, entryClass, entryMethod);
-        } else {
-            effective = bundle;
-        }
+        Intent serviceIntent = new Intent(context, PayloadExecutionService.class);
+        serviceIntent.setAction(PayloadExecutionService.ACTION_RUN);
+        serviceIntent.putExtra("verbose", app.isVerbose());
+        app.notifyExecutionStateChanged(true);
 
-        String pocName = effective.meta.namePOC;
-        if (verbose) LogStore.get().d(TAG, "RUN_BUNDLE: " + pocName
-                + " class=" + effective.meta.entryPoint
-                + " method=" + effective.meta.method);
+        String[] extras = { "entry_class", "entry_method" };
+
+        for (String key : extras) {
+            String value = intent.getStringExtra(key);
+            if (value != null) serviceIntent.putExtra(key, value);
+        }
 
         try {
-            PayloadExecutor.execute(context, effective, verbose);
-            LogStore.get().i(TAG, "Payload executed: " + pocName);
-            toast(context, "Payload \"" + pocName + "\" executed");
-            app.notifyBundleChanged();
+            ContextCompat.startForegroundService(context, serviceIntent);
+            LogStore.get().i(TAG, "Payload execution service started");
         } catch (Exception e) {
-            LogStore.get().e(TAG, "Payload failed", e);
-            toast(context, "Exec error: " + e.getMessage());
+            app.notifyExecutionStateChanged(false);
+            app.notifyBundleChanged();
+            LogStore.get().e(TAG, "Unable to start execution service", e);
+            toast(context, "Service error: " + e.getMessage());
         }
-    }
-
-    // ── helpers ───────────────────────────────────────────────────────────
-
-    private static String bundleName(DexRunnerApp app) {
-        BundleManager.BundleInfo info = app.getBundleManager().getCurrentBundle();
-        return info != null ? info.meta.namePOC : "bundle";
     }
 
     private static void toast(Context context, String msg) {
-        new Handler(Looper.getMainLooper()).post(() ->
-                Toast.makeText(context.getApplicationContext(), msg, Toast.LENGTH_SHORT).show());
-    }
-
-    private static BundleManager.BundleInfo withOverride(
-            BundleManager.BundleInfo original, String entryClass, String entryMethod) {
-        try {
-            org.json.JSONObject o = new org.json.JSONObject();
-            o.put("version",    original.meta.version);
-            o.put("namePOC",    original.meta.namePOC);
-            o.put("entryFile",  original.meta.entryFile);
-            o.put("entryPoint", entryClass  != null && !entryClass.isEmpty()
-                    ? entryClass  : original.meta.entryPoint);
-            o.put("method",     entryMethod != null && !entryMethod.isEmpty()
-                    ? entryMethod : original.meta.method);
-            o.put("classes",    original.meta.classes);
-            o.put("dexes",      original.meta.dexes);
-            o.put("date",       original.meta.date);
-            o.put("signature",  original.meta.signature);
-            return new BundleManager.BundleInfo(
-                    BundleMeta.fromJson(o), original.dexFiles, original.signatureOk);
-        } catch (Exception e) {
-            return original;
-        }
+        new Handler(Looper.getMainLooper()).post(() -> Toast.makeText(context.getApplicationContext(), msg, Toast.LENGTH_SHORT).show());
     }
 }

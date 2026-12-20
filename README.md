@@ -1,138 +1,59 @@
 # DexRunner
 
-**DexRunner** is an Android runtime harness for executing external Java code compiled into **DEX payloads** - delivered as `.dexs` bundle packages built by the [DEXLab VS Code extension](https://github.com/thr0ttlin/dexlab_extension).
+**DexRunner** is an Android runtime harness for executing Java code compiled into DEX payloads. It works with signed or unsigned `.dexs` bundles produced by the [DEXLab VS Code extension](https://github.com/thr0ttlin/dexlab_extension).
 
-Designed for **proof-of-concept testing**, **Android IPC experiments**, and **security research**, where writing a full Android application for every test case would be unnecessary overhead.
+It is intended for proof-of-concept testing, Android IPC experiments, application security assessments, and other authorized Android research where creating a separate APK for every test would be unnecessary overhead.
 
----
+## How it works
 
-## How It Works
-
-DEXLab compiles your Java payload and packages it into a `.dexs` bundle - a signed ZIP archive containing DEX files and metadata. DexRunner receives, verifies, and executes that bundle directly on the target device.
-
+```text
+DEXLab Extension
+    │
+    │  ADB push: .dexs
+    ▼
+DexRunner inbox (app-specific external files)
+    │
+    │  LOAD_BUNDLE: parse, verify and approve
+    ▼
+Persistent active.dexs (private app storage)
+    │
+    │  RUN_BUNDLE
+    ▼
+PayloadExecutionService (:payload process)
+    │
+    └── extract DEX → DexClassLoader → invoke entry point
 ```
- [DEXLab Extension]  ->  .dexs bundle  ->  [DexRunner on device]
-  javac + d8 + pack                         verify + load + run
-```
 
----
+The main application process manages bundle state, signer trust, and the UI. Payload execution takes place in a separate `:payload` process. The service reports execution state and log output back to the main process.
 
 ## Features
 
-- Load `.dexs` bundles manually via **file picker** or automatically via **ADB broadcast** from DEXLab
-- **HMAC-SHA256 bundle signature verification** - confirms the bundle originates from your DEXLab workspace
-- Entry class and method read from `config.json` inside the bundle - no manual configuration needed
-- **In-app log screen** - full run log visible inside the app, no developer options or logcat required
-  - Colour-coded by level: grey (D), teal (I), amber (W), red (E), purple (P - payload)
-  - **Payload output filter** - toggle to show only `System.out` / `System.err` from the payload
-  - Copy entire log to clipboard, clear with one tap
-- **Verbose logging toggle** - controls detail level; in-app log always captures everything regardless
-- Dark and light theme (follows system preference)
-- Visual status indicator: idle / ready / running / success / error
-- Supports payload method signatures:
-  - `public static void method(Context ctx)`
-  - `public void method(Context ctx)`
-  - `public void method()`
+- Load `.dexs` bundles through the in-app file picker or ADB broadcasts.
+- Support for bundle format v2, including signed and unsigned bundles.
+- HMAC-SHA256 verification for signed bundles and SHA-256/size validation for every DEX entry.
+- First-use signer approval and persistent trusted signer records protected by Android Keystore.
+- Explicit approval for each unsigned bundle; unsigned approvals are not remembered.
+- Execution in a separate Android process (`:payload`) through a foreground service.
+- Main-screen and notification controls for running payloads.
+- Notification actions: `RUN` when a bundle is ready, `STOP` while it executes, and `EXIT` to close DexRunner and remove its task.
+- In-app activity log with captured `System.out` and `System.err` output from the payload.
+- Payload-output filter, copy and clear actions in the log screen.
+- Verbose Diagnostics setting for internal diagnostic detail. Payload output and errors continue to be captured when it is disabled.
+- Trusted signer management in Settings, including signer name/ID/date and swipe-to-remove.
+- Settings shortcuts for notification permission and battery-optimization exemption.
 
----
+## Payload entry point
 
-## In-App Log
-
-The **View Log** button on the main screen opens a live log of all DexRunner activity - bundle loading, signature verification, class resolution, execution steps, and any output printed by the payload via `System.out` or `System.err`.
-
-No developer options, no ADB, no logcat needed - works on any device.
-
-### Payload output in the log
-
-Anything the payload prints to standard output appears automatically as a purple **P** entry:
+The bundle metadata identifies the class and method to invoke. The current executor supports these public method signatures:
 
 ```java
-// In your payload - no imports needed, just standard Java
-System.out.println("target SDK: " + ctx.getApplicationInfo().targetSdkVersion);
-System.out.println("package: " + ctx.getPackageName());
+public static void run(Context context)
+public void run()
 ```
 
-### Filter toggle
+The instance form requires a no-argument constructor. The usual template uses the static `Context` form.
 
-The **Payload output only** switch at the top of the log screen hides all DexRunner internal messages and shows only what the payload printed - useful when the payload itself produces diagnostic output.
-
----
-
-## .dexs Bundle Format
-
-A `.dexs` file is a ZIP archive produced by DEXLab:
-
-```
-payload.dexs  (ZIP)
-├── config.json       <- metadata + HMAC-SHA256 signature
-├── classes.dex
-└── classes2.dex      <- optional, multidex
-```
-
-`config.json` fields:
-
-| Field        | Description                                         |
-|--------------|-----------------------------------------------------|
-| `version`    | Bundle format version                               |
-| `namePOC`    | Readable name shown in DexRunner UI                 |
-| `authorPOC`  | Readable author shown in DexRunner UI               |
-| `entryFile`  | Primary DEX filename                                |
-| `entryPoint` | Fully qualified class name (e.g. `payload.Payload`) |
-| `method`     | Method name to invoke (e.g. `run`)                  |
-| `classes`    | Total class count across all DEX files              |
-| `dexes`      | Number of DEX files in the bundle                   |
-| `date`       | ISO 8601 pack timestamp                             |
-| `signature`  | HMAC-SHA256 over the other fields                   |
-
----
-
-## Remote Control via ADB Broadcast
-
-DexRunner accepts broadcast commands from the DEXLab extension or manually via `adb shell`, then DEXS bundle will be pushed to `/data/local/tmp/`.
-
-
-### Provision signing secret (once per workspace)
-
-```bash
-adb shell am broadcast \
-  -a com.thr0ttlin.dexrunner.action.SET_SECRET \
-  -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
-  --es secret <bundleSecret from dexlab.config.json>
-```
-
-### Load bundle
-
-```bash
-adb shell am broadcast \
-  -a com.thr0ttlin.dexrunner.action.LOAD_BUNDLE \
-  -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
-  --es bundle_path /data/local/tmp/DEXLab/payload.dexs \
-  --es signature <hmac-sha256-hex>
-```
-
-### Run payload
-
-```bash
-adb shell am broadcast \
-  -a com.thr0ttlin.dexrunner.action.RUN_BUNDLE \
-  -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
-  --es bundle_path /data/local/tmp/DEXLab/payload.dexs \
-  --es signature <hmac-sha256-hex>
-```
-
-`bundle_path` and `signature` are optional for `RUN_BUNDLE` - if omitted, the last loaded bundle is used.
-
----
-
-## Bundle Signature Verification
-
-The HMAC-SHA256 secret is stored in `SharedPreferences` and must match `bundleSecret` in `dexlab.config.json`. Provision it once with `SET_SECRET` after installing or updating the app.
-
-If no secret is stored, signature checking is skipped and the bundle loads with an "unverified" indicator (grey dot) in the UI. A green dot confirms a valid signature.
-
----
-
-## Example Payload
+For example:
 
 ```java
 package payload;
@@ -141,25 +62,128 @@ import android.content.Context;
 import android.widget.Toast;
 
 public class Payload {
-    public static void run(Context ctx) {
-        System.out.println("Hello from payload - visible in DexRunner log");
-        Toast.makeText(ctx, "Hello from DEX", Toast.LENGTH_LONG).show();
+    public static void run(Context context) {
+        System.out.println("Package: " + context.getPackageName());
+        Toast.makeText(context, "Hello from DEX", Toast.LENGTH_LONG).show();
     }
 }
 ```
 
-Build and deploy with DEXLab: **Build -> Bundle -> Deploy -> Run**.
+Output written to `System.out` or `System.err` is captured in DexRunner's **View Log** screen. Payload code runs in the app's execution process and receives the application context through the supported `Context` signatures.
 
----
+## Bundle v2 format
+
+A `.dexs` bundle is a ZIP archive:
+
+```text
+payload.dexs
+├── config.json
+├── signature.bin       # present for signed bundles; 32 raw HMAC-SHA256 bytes
+├── classes.dex
+├── classes2.dex        # optional
+└── ...
+```
+
+The `config.json` file contains the bundle metadata and a descriptor for each DEX file. Its main fields are:
+
+| Field | Description |
+|---|---|
+| `version` | Bundle format version; currently `2` |
+| `namePOC` / `authorPOC` | Display name and author |
+| `entryFile` | Primary DEX entry, normally `classes.dex` |
+| `entryPoint` / `method` | Fully qualified entry class and method |
+| `classes` / `dexCount` | Class count and number of DEX files |
+| `date` | ISO 8601 build timestamp |
+| `signer` | Signer ID, KDF, salt and iteration count; omitted for unsigned bundles |
+| `files` | DEX filenames, uncompressed sizes and SHA-256 hashes |
+
+The `signer` object uses `PBKDF2-HMAC-SHA256`. DEXLab derives a 32-byte key from the signing passphrase and signer salt, then calculates HMAC-SHA256 over the **exact UTF-8 bytes** of `config.json`. `signature.bin` contains the resulting 32-byte value. The signature is not passed separately through ADB.
+
+The signer ID is derived as:
+
+```text
+sha256:hex(SHA256(UTF8("DEXLAB-SIGNER-V2\0") || salt))
+```
+
+When DexRunner first encounters a signer, it asks for the DEXLab signing passphrase. After successful verification, the derived key is encrypted with an AES-GCM key held in Android Keystore. Later bundles from that signer can be verified without asking for the passphrase again. Removing a trusted signer from Settings removes that stored trust.
+
+Unsigned bundles still undergo DEX size and SHA-256 validation, but DexRunner asks the user to approve each unsigned bundle explicitly. That approval is not persisted.
+
+### Bundle limits
+
+- Up to 64 DEX files per bundle.
+- Up to 64 MiB total uncompressed DEX data.
+- Up to 64 MiB for the `.dexs` archive.
+- `config.json` is limited to 1 MiB.
+
+## ADB deployment and remote control
+
+DexRunner's ADB inbox is its app-specific external files directory. On a typical primary shared-storage volume it is:
+
+```text
+/sdcard/Android/data/com.thr0ttlin.dexrunner/files/
+```
+
+The actual path is obtained from Android's `getExternalFilesDir(null)` and may differ on devices with multiple storage volumes. No broad shared-storage permission is required for this app-specific directory.
+
+Push a bundle into the inbox:
+
+```bash
+adb push build/payload.dexs \
+  /sdcard/Android/data/com.thr0ttlin.dexrunner/files/
+```
+
+Load the newest `.dexs` file in that directory:
+
+```bash
+adb shell am broadcast \
+  -a com.thr0ttlin.dexrunner.action.LOAD_BUNDLE \
+  -n com.thr0ttlin.dexrunner/.DEXLabReceiver
+```
+
+`LOAD_BUNDLE` intentionally takes **no path, signature, or secret extras**. DexRunner selects the most recently modified `.dexs` file in its inbox, parses it, validates its contents and evaluates its trust state. It then stores the active bundle privately at `files/bundles/active.dexs` so the loaded bundle can be restored after the app process restarts.
+
+Run the currently loaded and approved bundle:
+
+```bash
+adb shell am broadcast \
+  -a com.thr0ttlin.dexrunner.action.RUN_BUNDLE \
+  -n com.thr0ttlin.dexrunner/.DEXLabReceiver \
+  --es entry_class payload.Payload \
+  --es entry_method run
+```
+
+`entry_class` and `entry_method` are optional overrides. When omitted, DexRunner uses `entryPoint` and `method` from `config.json`. The bundle must already be loaded and runnable; a pending signer or unsigned-bundle decision must first be resolved in the app.
+
+For inbox diagnostics, the extension can send:
+
+```bash
+adb shell am broadcast \
+  -a com.thr0ttlin.dexrunner.action.DIAG \
+  -n com.thr0ttlin.dexrunner/.DEXLabReceiver
+```
+
+The diagnostic details are written to the DexRunner log.
+
+## Application controls and settings
+
+The main screen provides actions to load a `.dexs` bundle, run the payload, view logs, and clear the loaded bundle. A loaded bundle remains available across process restarts until it is cleared or replaced.
+
+The notification provides a quick `RUN` action for a runnable bundle. During execution it provides `STOP`, which stops the payload execution process while leaving DexRunner available. `EXIT` closes DexRunner, removes its task from Recents, and terminates the app process; it does not uninstall the app or prevent a later manual launch.
+
+Settings include:
+
+- **Battery optimization exemption** — opens the system setting used to allow foreground execution services to start from background broadcast commands.
+- **Notifications permission** — opens the system notification settings used for execution status and notification actions.
+- **Verbose Diagnostics** — enables or disables detailed internal diagnostics. Payload output and errors are still recorded.
+- **Trusted Signers** — lists trusted signer names, IDs and dates, and allows a signer to be removed. Stop a running payload before removing a signer.
 
 ## Requirements
 
-- Android 5.0+ (API 21)
-- ADB access for remote control via DEXLab (not required for manual file picker usage)
-
----
+- Android 7.0+ (API 24).
+- ADB access for extension-driven deployment and broadcasts. ADB is not required when loading a bundle manually through the file picker.
+- For reliable background execution from broadcasts, grant the battery-optimization exemption exposed in Settings. Grant notification permission where the Android version requires it and allow DexRunner notifications in system settings.
 
 ## Disclaimer
 
-DexRunner dynamically executes external code at runtime.  
-Intended **only for testing and research purposes** on devices and environments you own and control.
+DexRunner dynamically loads and executes external DEX code. Use it only on devices and in environments you own or are explicitly authorized to assess.
