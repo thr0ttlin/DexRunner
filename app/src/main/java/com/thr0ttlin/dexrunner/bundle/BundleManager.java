@@ -141,7 +141,12 @@ public class BundleManager {
     /** The app-specific external files directory where DEXLab pushes bundles through ADB. */
     public static File getInboxDir(Context context) {
         File external = context.getExternalFilesDir(null);
-        return external != null ? external : context.getFilesDir();
+        File directory = external != null ? external : context.getFilesDir();
+        if (!directory.isDirectory() && !directory.mkdirs() && !directory.isDirectory()) {
+            LogStore.get().e(TAG, "Unable to create bundle inbox directory: " + directory.getAbsolutePath());
+        }
+        return directory;
+
     }
 
     public synchronized void restoreLastBundle() throws Exception {

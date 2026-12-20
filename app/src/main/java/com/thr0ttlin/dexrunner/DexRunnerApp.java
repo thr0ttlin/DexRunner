@@ -47,6 +47,8 @@ public class DexRunnerApp extends Application {
             // getSharedPreferences(PREFS, MODE_PRIVATE).edit().remove("bundle_secret").apply();
 
             bundleManager = new BundleManager(this);
+            // Create /Android/data/<package>/files on the first app process start.
+            BundleManager.getInboxDir(this);
             try { bundleManager.restoreLastBundle(); }
             catch (Exception e) { android.util.Log.e(LogTags.APP, "Unable to restore previous bundle", e); }
         }
